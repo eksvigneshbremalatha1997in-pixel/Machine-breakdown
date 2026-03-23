@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Machine Breakdown Register</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .main-title { text-align: center; color: #d9534f; font-size: 24px; font-weight: bold; margin-bottom: 20px; border-bottom: 2px solid #fdeaea; padding-bottom: 10px; }
+        
+        #registerPage { display: block; }
+        #detailsPage { display: none; }
+
+        .person-section { background: #fff; border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; margin-bottom: 25px; }
+        .add-person-form { display: flex; gap: 8px; margin-bottom: 15px; }
+        .add-person-form input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; outline: none; }
+        .add-btn { background: #28a745; color: white; border: none; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+        .person-card { display: flex; justify-content: space-between; align-items: center; background: #f9f9f9; padding: 10px 15px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #eee; }
+        .person-info { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .dot-online { background-color: #28a745; box-shadow: 0 0 8px #28a745; }
+        .dot-offline { background-color: #bbb; }
+
+        .switch { position: relative; display: inline-block; width: 44px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 22px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #28a745; }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        label { font-weight: bold; display: block; margin-top: 15px; color: #333; }
+        input, textarea { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; margin-top: 5px; outline: none; }
+        
+        .row { display: flex; gap: 10px; }
+        .row div { flex: 1; }
+
+        .btn { width: 100%; padding: 16px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 20px; transition: 0.3s; }
+        .register-btn { background-color: #d9534f; color: white; border-bottom: 4px solid #b91c1c; }
+        .save-btn { background-color: #28a745; color: white; }
+        .back-btn { background-color: #6c757d; color: white; margin-top: 10px; }
+
+        .log-item { padding: 15px; margin-top: 15px; border-radius: 10px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 6px solid #d9534f; background: #fff; line-height: 1.5; }
+        .log-item.closed { border-left-color: #28a745; background: #f7fff7; }
+
+        #permOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; justify-content: center; align-items: center; }
+        .perm-box { background: white; padding: 30px; border-radius: 20px; text-align: center; width: 80%; border: 2px solid #d9534f; }
+        
+        .time-info { font-size: 13px; color: #555; display: block; margin-top: 5px; }
+        .time-info b { color: #333; }
+    </style>
+</head>
+<body>
+
+<div id="permOverlay">
+    <div class="perm-box">
+        <h3 style="color: #d9534f;">⚠️ Permission Required</h3>
+        <p>அலர்ட் சத்தம் மற்றும் பின்னணி இயக்கத்திற்கு அனுமதி தேவை.</p>
+        <button class="btn save-btn" onclick="activateService()">ALLOW & GO ONLINE ✅</button>
+    </div>
+</div>
+
+<div id="registerPage" class="container">
+    <div class="main-title">Machine Breakdown Register 📝</div>
+
+    <div class="person-section">
+        <h4 style="margin: 0 0 12px 0; color: #666;">Maintenance Team Availability</h4>
+        <div class="add-person-form">
+            <input type="text" id="newPersonName" placeholder="பெயரை உள்ளிடவும்...">
+            <button class="add-btn" onclick="addPerson()">ADD</button>
+        </div>
+        <div id="teamList"></div>
+    </div>
+
+    <label>Machine Name / ID</label>
+    <input type="text" id="machineName" placeholder="உதாரணம்: GS21 HMI">
+    <label>Supervisor Name</label>
+    <input type="text" id="supervisorName">
+    <label>Issue Description</label>
+    <textarea id="issueDetail" style="min-height: 50px;"></textarea>
+    
+    <div class="row">
+        <div><label>Date</label><input type="date" id="startDate"></div>
+        <div><label>Time</label><input type="time" id="startTime"></div>
+    </div>
+    
+    <button class="btn register-btn" onclick="registerBreakdown()">REGISTER BREAKDOWN 🚨</button>
+
+    <h4 style="margin-top: 30px; border-bottom: 2px solid #eee; padding-bottom: 5px;">Breakdown History Logs</h4>
+    <div id="logList"></div>
+</div>
+
+<div id="detailsPage" class="container">
+    <div class="main-title">Breakdown Details 🔍</div>
+    <div id="staticDetails" style="background: #f8f9fa; padding: 15px; border-radius: 10px; border: 1px dashed #ccc; line-height: 1.6;"></div>
+
+    <label>Temporary Action (தற்காலிக தீர்வு)</label>
+    <textarea id="tempAction"></textarea>
+    <label>Permanent Action (நிரந்தர தீர்வு)</label>
+    <textarea id="permAction"></textarea>
+
+    <div class="row">
+        <div><label>Close Date</label><input type="date" id="closeDate"></div>
+        <div><label>Close Time</label><input type="time" id="closeTime"></div>
+    </div>
+
+    <button class="btn save-btn" onclick="saveDetails()">SAVE & CLOSE BREAKDOWN ✅</button>
+    <button class="btn back-btn" onclick="showRegisterPage()">BACK TO LIST</button>
+</div>
+
+<script>
+    let team = JSON.parse(localStorage.getItem('team')) || [];
+    let history = JSON.parse(localStorage.getItem('breakdownHistory')) || [];
+    let currentId = null;
+    let wakeLock = null;
+    let pendingIdx = null;
+
+    const ringtone = new Audio('https://assets.mixkit.co/active_storage/sfx/1359/1359-preview.mp3');
+    ringtone.loop = true;
+
+    window.onload = function() {
+        document.getElementById('startDate').valueAsDate = new Date();
+        renderTeam();
+        renderLogs();
+    };
+
+    function renderTeam() {
+        const list = document.getElementById('teamList');
+        list.innerHTML = '';
+        team.forEach((p, i) => {
+            const div = document.createElement('div');
+            div.className = 'person-card';
+            if(p.online) div.style.background = '#f0fff4';
+            div.innerHTML = `
+                <div class="person-info"><span class="status-dot ${p.online ? 'dot-online' : 'dot-offline'}"></span><span>${p.name}</span></div>
+                <div style="display:flex; align-items:center;">
+                    <label class="switch">
+                        <input type="checkbox" ${p.online ? 'checked' : ''} onchange="handleToggle(${i})">
+                        <span class="slider"></span>
+                    </label>
+                    <span onclick="removePerson(${i})" style="cursor:pointer; margin-left:15px; color:red; font-size:20px;">×</span>
+                </div>`;
+            list.appendChild(div);
+        });
+        localStorage.setItem('team', JSON.stringify(team));
+    }
+
+    function addPerson() {
+        const name = document.getElementById('newPersonName').value.trim();
+        if(name) { team.push({name, online: false}); document.getElementById('newPersonName').value = ''; renderTeam(); }
+    }
+
+    function removePerson(i) { if(confirm("நீக்கவா?")) { team.splice(i, 1); renderTeam(); } }
+
+    function handleToggle(i) {
+        if (event.target.checked) {
+            event.target.checked = false;
+            pendingIdx = i;
+            document.getElementById('permOverlay').style.display = 'flex';
+        } else {
+            team[i].online = false;
+            if(wakeLock) wakeLock.release();
+            renderTeam();
+        }
+    }
+
+    async function activateService() {
+        try {
+            await ringtone.play(); ringtone.pause(); ringtone.currentTime = 0;
+            if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+            team[pendingIdx].online = true;
+            document.getElementById('permOverlay').style.display = 'none';
+            renderTeam();
+        } catch(e) { alert("Permission Error!"); }
+    }
+
+    function registerBreakdown() {
+        const machine = document.getElementById('machineName').value;
+        const sDate = document.getElementById('startDate').value;
+        const sTime = document.getElementById('startTime').value;
+
+        if(!machine || !sDate || !sTime) { alert("விவரங்களை பூர்த்தி செய்யவும்!"); return; }
+
+        const record = { 
+            id: Date.now(), machine, supervisor: document.getElementById('supervisorName').value,
+            issue: document.getElementById('issueDetail').value, sDate, sTime, 
+            tempAction: '', permAction: '', cDate: '', cTime: '', isClosed: false 
+        };
+
+        history.unshift(record);
+        localStorage.setItem('breakdownHistory', JSON.stringify(history));
+
+        if(team.some(p => p.online)) {
+            ringtone.play();
+            setTimeout(() => { if(confirm("🚨 BREAKDOWN REGISTERED!\nStop Ringtone?")) { ringtone.pause(); ringtone.currentTime = 0; } }, 500);
+        }
+        renderLogs();
+        document.getElementById('machineName').value = '';
+    }
+
+    function renderLogs() {
+        const list = document.getElementById('logList');
+        list.innerHTML = '';
+        history.forEach(item => {
+            const div = document.createElement('div');
+            div.className = `log-item ${item.isClosed ? 'closed' : ''}`;
+            div.onclick = () => showDetailsPage(item.id);
+            
+            // Closing Time காட்டும் வசதி இங்கே உள்ளது
+            let closeTimeDisplay = item.isClosed ? `<br><b>End:</b> ${item.cDate} | ${item.cTime}` : "";
+            
+            div.innerHTML = `
+                <strong>${item.machine}</strong> - ${item.isClosed ? '✅ Fixed' : '🚨 Open'}
+                <span class="time-info">
+                    <b>Start:</b> ${item.sDate} | ${item.sTime}
+                    ${closeTimeDisplay}
+                </span>`;
+            list.appendChild(div);
+        });
+    }
+
+    function showDetailsPage(id) {
+        currentId = id;
+        const item = history.find(h => h.id === id);
+        let duration = item.isClosed ? calculateDuration(item.sDate, item.sTime, item.cDate, item.cTime) : "In Progress...";
+
+        document.getElementById('staticDetails').innerHTML = `
+            <strong>Machine:</strong> ${item.machine}<br>
+            <strong>Reported:</strong> ${item.sDate} at ${item.sTime}<br>
+            <div style="background:#fee2e2; color:#d9534f; padding:8px; border-radius:8px; margin-top:10px; font-weight:bold; text-align:center;">
+                Duration: ${duration}
+            </div>
+        `;
+
+        document.getElementById('tempAction').value = item.tempAction;
+        document.getElementById('permAction').value = item.permAction;
+        document.getElementById('closeDate').value = item.cDate || new Date().toISOString().split('T')[0];
+        document.getElementById('closeTime').value = item.cTime;
+        document.getElementById('registerPage').style.display = 'none';
+        document.getElementById('detailsPage').style.display = 'block';
+    }
+
+    function saveDetails() {
+        const item = history.find(h => h.id === currentId);
+        item.tempAction = document.getElementById('tempAction').value;
+        item.permAction = document.getElementById('permAction').value;
+        item.cDate = document.getElementById('closeDate').value;
+        item.cTime = document.getElementById('closeTime').value;
+
+        if(item.cDate && item.cTime) {
+            item.isClosed = true;
+            localStorage.setItem('breakdownHistory', JSON.stringify(history));
+            renderLogs();
+            showRegisterPage();
+        } else { alert("Close Time அவசியம்!"); }
+    }
+
+    function showRegisterPage() {
+        document.getElementById('registerPage').style.display = 'block';
+        document.getElementById('detailsPage').style.display = 'none';
+    }
+
+    function calculateDuration(sD, sT, cD, cT) {
+        const start = new Date(`${sD}T${sT}`);
+        const end = new Date(`${cD}T${cT}`);
+        const diff = end - start;
+        const hrs = Math.floor(diff / 3600000);
+        const mins = Math.floor((diff % 3600000) / 60000);
+        return `${hrs}h ${mins}m`;
+    }
+</script>
+</body>
+</html>
